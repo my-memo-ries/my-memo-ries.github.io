@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="fr" data-theme="musicien">
+<html lang="fr" data-theme="iris">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
 <title>Mémo.ries</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#1a1816">
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;0,600;1,400&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="styles.css">
 <script src="app.js" defer></script>
 </head>
@@ -31,7 +32,12 @@
       <button type="button" class="btn ghost only-mobile" id="closeSide">Fermer</button>
     </header>
 
-    <section class="cal" aria-label="Calendrier">
+    <button type="button" class="nav-item" id="navToday">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.2"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.700 4.700l1.400 1.400M13.900 13.900l1.400 1.400M15.300 4.700l-1.400 1.400M6.100 13.900l-1.400 1.400"/></svg>
+      Aujourd'hui
+    </button>
+
+    <section class="cal" id="cal" aria-label="Calendrier">
       <div class="cal-head">
         <button type="button" class="btn ghost square" id="calPrev" aria-label="Mois précédent">‹</button>
         <p class="cal-title" id="calTitle"></p>
@@ -58,6 +64,7 @@
   <main class="main" id="main">
     <div class="topbar">
       <button type="button" class="btn only-mobile" id="openSide">Sommaire</button>
+      <p class="greet" id="greet"></p>
       <button type="button" class="status" id="status" data-state="local">
         <span class="dot" aria-hidden="true"></span><span id="statusText">Gardé sur cet appareil</span>
       </button>
@@ -65,43 +72,49 @@
     </div>
 
     <article class="page" id="page">
-      <header class="page-head">
-        <div class="page-titles">
-          <p class="page-no"><span class="timecode" id="timecode" aria-hidden="true"></span><span id="pageNo">Page 1</span></p>
-          <h1 class="page-date" id="pageDate"><span class="wd"></span> <span class="dm"></span> <span class="yr"></span></h1>
-        </div>
-        <div class="page-nav">
-          <button type="button" class="btn square" id="prevDay" aria-label="Jour précédent">‹</button>
-          <button type="button" class="btn square" id="nextDay" aria-label="Jour suivant">›</button>
-        </div>
-      </header>
+      <div class="col">
+        <header class="page-head">
+          <div class="page-titles">
+            <p class="page-no"><span class="timecode" id="timecode" aria-hidden="true"></span><span id="pageNo">Page 1</span></p>
+            <p class="hero-num" aria-hidden="true"><span id="heroD"></span><span class="dim">/<span id="heroM"></span></span></p>
+            <h1 class="page-date" id="pageDate"><span class="wd"></span> <span class="dm"></span> <span class="yr"></span></h1>
+          </div>
+          <div class="page-nav">
+            <button type="button" class="btn square" id="prevDay" aria-label="Jour précédent">‹</button>
+            <button type="button" class="btn square" id="nextDay" aria-label="Jour suivant">›</button>
+          </div>
+          <div class="week" id="week" role="img"></div>
+          <div class="hero-card">
+            <p class="hero-kicker" id="heroKicker"></p>
+            <p class="hero-title" id="heroTitle"></p>
+            <button type="button" class="pill" id="heroBtn"><span id="heroBtnText"></span><span class="pill-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5 10h10M10.5 5.5 15 10l-4.5 4.5"/></svg></span></button>
+          </div>
+        </header>
 
-      <section class="tempo" aria-label="Tempo du jour">
-        <div class="tempo-read">
-          <span class="pulse" id="pulse" aria-hidden="true"></span>
-          <span class="tempo-label">Tempo du jour</span>
-          <output class="tempo-val" id="tempoVal" for="tempoRange"></output>
+        <div class="staff" aria-hidden="true">
+          <span class="clef"></span>
+          <span class="sig"><span id="sigD"></span><span id="sigM"></span></span>
         </div>
-        <div class="tempo-set">
-          <label class="sr" for="tempoRange">Tempo en battements par minute</label>
-          <input type="range" id="tempoRange" min="40" max="200" step="1" value="100">
-          <button type="button" class="btn small" id="tapBtn">Taper le tempo</button>
-          <button type="button" class="btn small ghost" id="tempoClear" hidden>Effacer</button>
-        </div>
-      </section>
 
-      <div class="staff" aria-hidden="true">
-        <span class="clef"></span>
-        <span class="sig"><span id="sigD"></span><span id="sigM"></span></span>
+        <div class="entries" id="entries"></div>
+
+        <div class="add" id="add" role="group" aria-label="Ajouter une note à cette page">
+          <span class="add-label">Ajouter</span>
+        </div>
       </div>
 
-      <div class="entries" id="entries"></div>
+      <div class="rail" id="rail">
+        <section class="words" aria-label="Mon écriture">
+          <div>
+            <p class="card-label">Mots écrits</p>
+            <p class="big" id="wordsBig"></p>
+            <p class="sub" id="wordsSub"></p>
+          </div>
+          <div class="chart" id="wordsChart" aria-hidden="true"></div>
+        </section>
 
-      <div class="add" id="add" role="group" aria-label="Ajouter une note à cette page">
-        <span class="add-label">Ajouter</span>
+        <aside class="echo" id="echo" hidden aria-label="Ce jour-là"></aside>
       </div>
-
-      <aside class="echo" id="echo" hidden aria-label="Ce jour-là"></aside>
     </article>
   </main>
 </div>
@@ -115,6 +128,10 @@
   <section class="set-block">
     <h3>Ambiance</h3>
     <div class="themes" id="themes" role="radiogroup" aria-label="Ambiance du journal"></div>
+    <div class="fields">
+      <label for="firstName">Ton prénom, pour l'accueil</label>
+      <input type="text" id="firstName" autocomplete="off" maxlength="30" placeholder="Facultatif">
+    </div>
   </section>
 
   <section class="set-block">

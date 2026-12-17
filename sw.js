@@ -1,6 +1,6 @@
 /* Garde l'appli disponible hors ligne. Ne touche jamais aux échanges avec GitHub. */
-const CACHE = 'journal-v2';
-const SHELL = ['./', 'index.html', 'boot.js', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
+const CACHE = 'journal-v3';
+const SHELL = ['./', 'index.html', 'boot.js', 'styles.css', 'app.js', 'iris.webp', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', (e) => {

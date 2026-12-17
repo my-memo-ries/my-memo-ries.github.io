@@ -11,12 +11,12 @@ const KINDS = {
 };
 const KIND_ORDER = ['journee', 'ressenti', 'idee', 'reflexion'];
 const THEMES = {
+  iris:     { name: 'Iris',               sample: '17/12',   bar: '#000000' },
   musicien: { name: 'Carnet de musicien', sample: '8 DÉC.',  bar: '#1a1816' },
   papier:   { name: 'Carnet papier',      sample: '8 déc.',  bar: '#f4f3f9' },
   nuit:     { name: 'Studio de nuit',     sample: '08:12:26', bar: '#0a0c0f' },
   net:      { name: 'Minimal et net',     sample: '8 déc.',  bar: '#f7f7f8' },
 };
-const TEMPI = [[60, 'Largo', 'très lent'], [76, 'Adagio', 'posé'], [108, 'Andante', 'au pas'], [120, 'Moderato', 'modéré'], [168, 'Allegro', 'vif'], [Infinity, 'Presto', 'à toute allure']];
 const API = 'https://api.github.com';
 
 /* ---------- petits outils ---------- */
@@ -64,9 +64,10 @@ const LS = {
 };
 
 /* ---------- réglages ---------- */
-const cfg = Object.assign({ theme: 'musicien', owner: '', repo: '', token: '', branch: '' }, LS.get('cfg', {}));
-if (!THEMES[cfg.theme]) cfg.theme = 'musicien';
+const cfg = Object.assign({ theme: 'iris', name: '', owner: '', repo: '', token: '', branch: '' }, LS.get('cfg', {}));
 const saveCfg = () => LS.set('cfg', cfg);
+if (cfg.look !== 2) { cfg.look = 2; cfg.theme = 'iris'; saveCfg(); }   // nouvelle présentation : proposée une fois, puis le choix est respecté
+if (!THEMES[cfg.theme]) cfg.theme = 'iris';
 
 /* ---------- stockage local (IndexedDB) ---------- */
 const store = (() => {
@@ -90,7 +91,7 @@ const store = (() => {
     } catch (e) { dead = true; console.warn('Stockage local indisponible', e); return undefined; }
   };
   const plain = (d) => ({
-    date: d.date, tempo: d.tempo ?? null, u: d.u, sha: d.sha || null, dirty: !!d.dirty, gone: d.gone || [],
+    date: d.date, u: d.u, sha: d.sha || null, dirty: !!d.dirty, gone: d.gone || [],
     entries: d.entries.filter((e) => e.text.trim()).map((e) => ({ id: e.id, kind: e.kind, t: e.t, u: e.u, text: e.text })),
   });
   return {
@@ -108,24 +109,21 @@ let curDay = null;
 let calY = 0, calM = 0;
 let filterKind = 'tout', query = '', tocLimit = 120;
 
-const blankDay = (date) => ({ date, tempo: null, u: '', entries: [], sha: null, dirty: false, gone: [] });
-const hasContent = (d) => d.tempo != null || d.entries.some((e) => e.text.trim());
+const blankDay = (date) => ({ date, u: '', entries: [], sha: null, dirty: false, gone: [] });
+const hasContent = (d) => d.entries.some((e) => e.text.trim());
 const writtenDates = () => [...days.values()].filter(hasContent).map((d) => d.date).sort();
 function pageNo(date) {
   let n = 1;
   for (const d of days.values()) if (d.date < date && hasContent(d)) n++;
   return n;
 }
-const tempoName = (bpm) => TEMPI.find(([max]) => bpm < max);
 
 /* ---------- format des fichiers (Markdown, un par jour) ---------- */
 const pathOf = (date) => `pages/${date.slice(0, 4)}/${date}.md`;
 
 function serialize(day) {
   const L = ['---', `date: ${day.date}`];
-  if (day.tempo != null) L.push(`tempo: ${day.tempo}`);
   L.push(`maj: ${day.u}`, '---', '', `# ${fLong.format(toDate(day.date))}`, '');
-  if (day.tempo != null) L.push(`*Tempo du jour : ♩ = ${day.tempo} (${tempoName(day.tempo)[1]})*`, '');
   for (const e of day.entries) {
     if (!e.text.trim()) continue;
     L.push(`<!-- note id=${e.id} genre=${e.kind} cree=${e.t} maj=${e.u} -->`, `## ${fTime.format(new Date(e.t))} · ${KINDS[e.kind].short}`, '', e.text.trim(), '');
@@ -143,7 +141,6 @@ function parse(src, date) {
     for (const line of fm[1].split('\n')) {
       const m = /^(\w+):\s*(.*)$/.exec(line);
       if (!m) continue;
-      if (m[1] === 'tempo') { const n = parseInt(m[2], 10); if (n >= 30 && n <= 260) day.tempo = n; }
       if (m[1] === 'maj') day.u = m[2].trim();
     }
   }
@@ -178,7 +175,6 @@ function mergeInto(local, remote) {
     if (!l) local.entries.push({ ...r });
     else if (r.u > l.u && r.text !== l.text) Object.assign(l, r);
   }
-  if (local.tempo == null || (remote.u > local.u && remote.tempo != null)) local.tempo = remote.tempo ?? local.tempo;
   if (remote.u > local.u) local.u = remote.u;
   local.entries.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
 }
@@ -375,30 +371,51 @@ function renderPage() {
   const [wd, dm, yr] = $('#pageDate').children;
   wd.textContent = fWeekday.format(dt); dm.textContent = fDayMonth.format(dt); yr.textContent = dt.getFullYear();
   $('#timecode').textContent = `${pad(dt.getDate())}:${pad(dt.getMonth() + 1)}:${pad(dt.getFullYear() % 100)}`;
+  $('#heroD').textContent = dt.getDate(); $('#heroM').textContent = dt.getMonth() + 1;
+  renderHero(isToday);
   $('#sigD').textContent = dt.getDate(); $('#sigM').textContent = dt.getMonth() + 1;
   $('#nextDay').disabled = cur >= today();
   $('#todayBtn').hidden = isToday;
+  if (isToday) $('#navToday').setAttribute('aria-current', 'true'); else $('#navToday').removeAttribute('aria-current');
   document.title = isToday ? 'Mémo.ries' : `${fShort.format(dt)} · Mémo.ries`;
-  renderTempo();
   renderEntries();
   renderEcho();
   restoreFocus(keep);
 }
 
-function renderTempo() {
-  const bpm = curDay.tempo, out = $('#tempoVal'), pulse = $('#pulse');
-  out.replaceChildren();
-  if (bpm == null) {
-    out.append(h('span', { class: 'none', text: 'pas encore donné' }));
-    pulse.classList.remove('on');
-  } else {
-    const [, name, gloss] = tempoName(bpm);
-    out.append('♩ = ', h('b', { text: bpm }), h('i', { text: name }), ` · ${gloss}`);
-    pulse.style.setProperty('--beat', `${(60 / bpm).toFixed(3)}s`);
-    pulse.classList.add('on');
-    $('#tempoRange').value = bpm;
-  }
-  $('#tempoClear').hidden = bpm == null;
+/* ---------- accueil et tableau de bord (ambiance Iris) ---------- */
+function since(date) {
+  const n = Math.round((toDate(today()) - toDate(date)) / 864e5);
+  if (n === 1) return 'Hier';
+  if (n < 14) return `Il y a ${n} jours`;
+  if (n < 60) return `Il y a ${Math.round(n / 7)} semaines`;
+  if (n < 365) return `Il y a ${Math.round(n / 30.44)} mois`;
+  const y = Math.floor(n / 365.25) || 1;
+  return `Il y a ${y} an${y > 1 ? 's' : ''}`;
+}
+function renderHero(isToday) {
+  const hour = new Date().getHours(), hello = hour >= 18 || hour < 5 ? 'Bonsoir' : 'Bonjour';
+  $('#greet').textContent = isToday ? hello + (cfg.name ? ` ${cfg.name}` : '') : since(cur);
+  $('#heroKicker').textContent = isToday ? 'Sur le moment' : 'Tu relis une page';
+  $('#heroTitle').textContent = isToday ? 'Qu’est-ce que tu ressens, là ?' : 'Envie d’y ajouter quelque chose ?';
+  $('#heroBtnText').textContent = isToday ? 'Écrire un ressenti' : 'Ajouter une réflexion';
+  // un cadrage différent chaque jour, toujours le même pour une date donnée
+  const n = Math.round(toDate(cur) / 864e5);
+  $('#page').style.setProperty('--hero-x', `${35 + (n * 17) % 41}%`);
+  $('#page').style.setProperty('--hero-y', `${(n * 29) % 46}%`);
+}
+const wordsOf = (d) => (d ? d.entries.reduce((n, e) => n + (e.text.trim() ? e.text.trim().split(/\s+/).length : 0), 0) : 0);
+function weekOf(date) { const start = addDays(date, -((toDate(date).getDay() + 6) % 7)); return Array.from({ length: 7 }, (_, i) => addDays(start, i)); }
+const last7 = () => Array.from({ length: 7 }, (_, i) => addDays(cur, i - 6));
+function renderBoard() {
+  const week = weekOf(cur), done = week.filter((d) => days.has(d) && hasContent(days.get(d)));
+  $('#week').replaceChildren(...week.map((d) => h('span', { class: [done.includes(d) && 'on', d === cur && 'sel'].filter(Boolean).join(' ') })));
+  $('#week').setAttribute('aria-label', `${plural(done.length, 'jour écrit', 'jours écrits')} cette semaine-là`);
+  const dates = writtenDates(), total = dates.reduce((n, d) => n + wordsOf(days.get(d)), 0), run = streak(dates);
+  $('#wordsBig').textContent = total.toLocaleString('fr-FR');
+  $('#wordsSub').textContent = !dates.length ? 'Ta première page commence ici' : plural(dates.length, 'page', 'pages') + (run > 1 ? ` · ${run} jours d’affilée` : '');
+  const seven = last7().map((d) => wordsOf(days.get(d))), top = Math.max(...seven);
+  $('#wordsChart').replaceChildren(...(top ? seven.map((n, i) => { const b = h('span', { class: 'bar' + (i === 6 ? ' sel' : '') }); b.style.height = `${Math.max(8, Math.round((n / top) * 100))}%`; return b; }) : []));
 }
 
 function entryTimeLabel(e) {
@@ -484,12 +501,12 @@ function renderEcho() {
   box.replaceChildren(...(found.length ? [h('p', { class: 'echo-title', text: 'Ce jour-là' })] : []),
     ...found.map(([date, label, d]) => h('button', { type: 'button', class: 'echo-item', onclick: () => go(date) },
       h('span', { class: 'echo-when', text: `${label} · ${fLong.format(toDate(date))}` }),
-      h('span', { class: 'echo-text', text: excerpt(d.entries.map((e) => e.text).join(' '), '', 140) || `Tempo du jour : ${d.tempo}` }))));
+      h('span', { class: 'echo-text', text: excerpt(d.entries.map((e) => e.text).join(' '), '', 140) }))));
 }
 
 /* ---------- sommaire ---------- */
 function refreshSide() {
-  renderCal(); renderToc(); renderStats();
+  renderCal(); renderToc(); renderStats(); renderBoard();
   $('#pageNo').textContent = `Page ${pageNo(cur)}`;
 }
 
@@ -531,7 +548,7 @@ function renderToc() {
       if (shown++ >= tocLimit) { more = true; break; }
       monthHead(date);
       const first = d.entries.find((e) => e.text.trim());
-      rows.push(item(date, `p. ${numbers.get(date)}`, first ? excerpt(first.text) : `♩ = ${d.tempo}`));
+      rows.push(item(date, `p. ${numbers.get(date)}`, excerpt(first.text)));
       continue;
     }
     for (const e of d.entries) {
@@ -547,14 +564,18 @@ function renderToc() {
   box.replaceChildren(...rows);
 }
 
+function streak(dates) {
+  const set = new Set(dates);
+  let n = 0, d = set.has(today()) ? today() : addDays(today(), -1);
+  while (set.has(d)) { n++; d = addDays(d, -1); }
+  return n;
+}
 function renderStats() {
-  const dates = writtenDates(), set = new Set(dates);
-  let words = 0;
-  for (const date of dates) for (const e of days.get(date).entries) { const t = e.text.trim(); if (t) words += t.split(/\s+/).length; }
-  let streak = 0, d = set.has(today()) ? today() : addDays(today(), -1);
-  while (set.has(d)) { streak++; d = addDays(d, -1); }
+  const dates = writtenDates();
+  const words = dates.reduce((n, d) => n + wordsOf(days.get(d)), 0);
+  const run = streak(dates);
   const parts = [plural(dates.length, 'page', 'pages'), plural(words, 'mot', 'mots')];
-  if (streak > 1) parts.push(`${streak} jours d’affilée`);
+  if (run > 1) parts.push(`${run} jours d’affilée`);
   $('#stats').textContent = dates.length ? parts.join(' · ') : 'Aucune page encore';
 }
 
@@ -584,7 +605,14 @@ function go(date, fromHistory) {
 }
 
 /* ---------- réglages ---------- */
+const wide = matchMedia('(min-width: 1180px)');
+function placeCal() {   // en Iris sur grand écran, le calendrier passe dans la colonne de droite
+  const cal = $('#cal');
+  if (cfg.theme === 'iris' && wide.matches) { if (cal.parentNode !== $('#rail')) $('#rail').insertBefore(cal, $('#echo')); }
+  else if (cal.parentNode !== $('#side')) $('#navToday').after(cal);
+}
 function applyTheme() {
+  placeCal();
   document.documentElement.dataset.theme = cfg.theme;
   document.querySelector('meta[name="theme-color"]').content = THEMES[cfg.theme].bar;
   requestAnimationFrame(fitAll);
@@ -647,7 +675,7 @@ function exportMarkdown() {
   const L = ['# Mémo.ries', '', `*${plural(dates.length, 'page', 'pages')}, du ${fLong.format(toDate(dates[0]))} au ${fLong.format(toDate(dates[dates.length - 1]))}.*`, ''];
   dates.forEach((date, i) => {
     const d = days.get(date);
-    L.push('---', '', `## ${fLong.format(toDate(date))}`, '', `*Page ${i + 1}` + (d.tempo != null ? ` · tempo du jour ♩ = ${d.tempo} (${tempoName(d.tempo)[1]})*` : '*'), '');
+    L.push('---', '', `## ${fLong.format(toDate(date))}`, '', `*Page ${i + 1}*`, '');
     for (const e of d.entries) if (e.text.trim()) L.push(`### ${fTime.format(new Date(e.t))} · ${KINDS[e.kind].short}`, '', e.text.trim(), '');
   });
   download(`memo-ries-${today()}.md`, L.join('\n'), 'text/markdown;charset=utf-8');
@@ -657,7 +685,7 @@ function exportMarkdown() {
 function exportJson() {
   const out = { app: 'mon-journal', version: 1, exporte: nowIso(), pages: writtenDates().map((date) => {
     const d = days.get(date);
-    return { date, tempo: d.tempo, u: d.u, entries: d.entries.filter((e) => e.text.trim()).map(({ id, kind, t, u, text }) => ({ id, kind, t, u, text })) };
+    return { date, u: d.u, entries: d.entries.filter((e) => e.text.trim()).map(({ id, kind, t, u, text }) => ({ id, kind, t, u, text })) };
   }) };
   download(`memo-ries-sauvegarde-${today()}.json`, JSON.stringify(out, null, 1), 'application/json');
   dataMsg(`Sauvegarde lancée : ${plural(out.pages.length, 'page', 'pages')}.`, 'ok');
@@ -671,7 +699,7 @@ async function importJson(file) {
     for (const p of data.pages) {
       if (!p || !isDate(p.date) || !Array.isArray(p.entries)) continue;
       const theirs = blankDay(p.date);
-      theirs.tempo = Number.isFinite(p.tempo) ? p.tempo : null; theirs.u = String(p.u || '1970-01-01T00:00:00.000Z');
+      theirs.u = String(p.u || '1970-01-01T00:00:00.000Z');
       for (const e of p.entries) if (e && typeof e.text === 'string' && e.text.trim())
         theirs.entries.push({ id: String(e.id || uid()), kind: KINDS[e.kind] ? e.kind : 'journee', t: String(e.t || `${p.date}T12:00:00.000Z`), u: String(e.u || e.t || ''), text: e.text });
       const local = days.get(p.date);
@@ -685,38 +713,25 @@ async function importJson(file) {
   } catch { dataMsg('Ce fichier n’est pas une sauvegarde du journal. Choisis un fichier « memo-ries-sauvegarde ».', 'bad'); }
 }
 
-/* ---------- tempo ---------- */
-let taps = [];
-function tap() {
-  const now = performance.now();
-  if (taps.length && now - taps[taps.length - 1] > 2500) taps = [];
-  taps.push(now);
-  if (taps.length > 8) taps.shift();
-  if (taps.length < 2) { $('#tapBtn').textContent = 'Encore…'; return; }
-  const bpm = Math.round(60000 / ((taps[taps.length - 1] - taps[0]) / (taps.length - 1)));
-  setTempo(Math.min(200, Math.max(40, bpm)));
-  $('#tapBtn').textContent = 'Taper le tempo';
-}
-function setTempo(bpm) { curDay.tempo = bpm; renderTempo(); touch(curDay); }
-
 /* ---------- démarrage ---------- */
 function wire() {
   $('#prevDay').onclick = () => go(addDays(cur, -1));
   $('#nextDay').onclick = () => go(addDays(cur, 1));
   $('#todayBtn').onclick = () => go(today());
+  $('#navToday').onclick = () => go(today());
+  $('#heroBtn').onclick = () => addEntry(cur === today() ? 'ressenti' : 'reflexion');
+  wide.addEventListener('change', () => { placeCal(); fitAll(); });
+  $('#firstName').oninput = (ev) => { cfg.name = ev.target.value.trim(); saveCfg(); renderHero(cur === today()); };
   $('#calPrev').onclick = () => { if (--calM < 0) { calM = 11; calY--; } renderCal(); };
   $('#calNext').onclick = () => { if (++calM > 11) { calM = 0; calY++; } renderCal(); };
   $('#q').oninput = (ev) => { query = ev.target.value; tocLimit = 120; renderToc(); };
   $('#openSide').onclick = () => $('#app').classList.add('side-open');
   $('#closeSide').onclick = closeSide; $('#scrim').onclick = closeSide;
   $('#status').onclick = () => (cfg.token ? sync(true) : openSettings());
-  $('#tempoRange').oninput = (ev) => setTempo(Number(ev.target.value));
-  $('#tapBtn').onclick = tap;
-  $('#tempoClear').onclick = () => { curDay.tempo = null; taps = []; renderTempo(); if (days.has(cur)) touch(curDay); };
   $('#add').append(...KIND_ORDER.map((k) => { const b = h('button', { type: 'button', class: 'btn small', text: KINDS[k].add, onclick: () => addEntry(k) }); b.style.setProperty('--k', `var(--k-${k})`); return b; }));
 
   const dlg = $('#settings');
-  const openSettings = () => { renderThemes(); fillGitHub(); dataMsg(''); closeSide(); dlg.showModal(); };
+  const openSettings = () => { renderThemes(); $('#firstName').value = cfg.name; fillGitHub(); dataMsg(''); closeSide(); dlg.showModal(); };
   $('#openSettings').onclick = openSettings;
   $('#closeSettings').onclick = () => dlg.close();
   dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });

@@ -2,9 +2,9 @@
 
 Un journal intime qui tient dans une page web : une page par jour, datée et numérotée.
 
-- **Écrire** : chaque page accueille plusieurs notes, rangées par genre (journée, ressenti, idée, réflexion), plus un « tempo du jour ».
+- **Écrire** : chaque page accueille plusieurs notes, rangées par genre (journée, ressenti, idée, réflexion).
 - **Retrouver** : calendrier, sommaire, recherche dans tout le texte, filtre par genre, rappel « ce jour-là ».
-- **Quatre ambiances** au choix dans Réglages : carnet de musicien, carnet papier, studio de nuit, minimal.
+- **Cinq ambiances** au choix dans Réglages : Iris (par défaut, en tableau de bord), carnet de musicien, carnet papier, studio de nuit, minimal.
 - **Garder** : les pages sont enregistrées sur l'appareil, et synchronisées avec un dépôt GitHub **privé** (un fichier Markdown par jour, dans `pages/AAAA/AAAA-MM-JJ.md`).
 - **Exporter** : tout le journal en un seul fichier texte, ou une sauvegarde complète réimportable.
 
