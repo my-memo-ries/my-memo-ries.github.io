@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="musicien">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<title>Mémo.ries</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1a1816">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="boot.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,wght@0,400;0,500;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playwrite+FR+Moderne:wght@300;400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="app" id="app">
+
+  <aside class="side" id="side" aria-label="Sommaire du journal">
+    <header class="side-head">
+      <p class="brand">Mémo<span class="brand-dot">.</span>ries</p>
+      <button type="button" class="btn ghost only-mobile" id="closeSide">Fermer</button>
+    </header>
+
+    <section class="cal" aria-label="Calendrier">
+      <div class="cal-head">
+        <button type="button" class="btn ghost square" id="calPrev" aria-label="Mois précédent">‹</button>
+        <p class="cal-title" id="calTitle"></p>
+        <button type="button" class="btn ghost square" id="calNext" aria-label="Mois suivant">›</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </section>
+
+    <section class="find">
+      <label class="sr" for="q">Chercher dans mes pages</label>
+      <input type="search" id="q" placeholder="Chercher dans mes pages" autocomplete="off">
+      <div class="chips" id="kindFilter" role="group" aria-label="Filtrer par genre"></div>
+    </section>
+
+    <nav class="toc" id="toc" aria-label="Pages écrites"></nav>
+
+    <footer class="side-foot">
+      <p class="stats" id="stats"></p>
+      <button type="button" class="btn" id="openSettings">Réglages</button>
+    </footer>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main class="main" id="main">
+    <div class="topbar">
+      <button type="button" class="btn only-mobile" id="openSide">Sommaire</button>
+      <button type="button" class="status" id="status" data-state="local">
+        <span class="dot" aria-hidden="true"></span><span id="statusText">Gardé sur cet appareil</span>
+      </button>
+      <button type="button" class="btn" id="todayBtn" hidden>Revenir à aujourd'hui</button>
+    </div>
+
+    <article class="page" id="page">
+      <header class="page-head">
+        <div class="page-titles">
+          <p class="page-no"><span class="timecode" id="timecode" aria-hidden="true"></span><span id="pageNo">Page 1</span></p>
+          <h1 class="page-date" id="pageDate"><span class="wd"></span> <span class="dm"></span> <span class="yr"></span></h1>
+        </div>
+        <div class="page-nav">
+          <button type="button" class="btn square" id="prevDay" aria-label="Jour précédent">‹</button>
+          <button type="button" class="btn square" id="nextDay" aria-label="Jour suivant">›</button>
+        </div>
+      </header>
+
+      <section class="tempo" aria-label="Tempo du jour">
+        <div class="tempo-read">
+          <span class="pulse" id="pulse" aria-hidden="true"></span>
+          <span class="tempo-label">Tempo du jour</span>
+          <output class="tempo-val" id="tempoVal" for="tempoRange"></output>
+        </div>
+        <div class="tempo-set">
+          <label class="sr" for="tempoRange">Tempo en battements par minute</label>
+          <input type="range" id="tempoRange" min="40" max="200" step="1" value="100">
+          <button type="button" class="btn small" id="tapBtn">Taper le tempo</button>
+          <button type="button" class="btn small ghost" id="tempoClear" hidden>Effacer</button>
+        </div>
+      </section>
+
+      <div class="staff" aria-hidden="true">
+        <span class="clef"></span>
+        <span class="sig"><span id="sigD"></span><span id="sigM"></span></span>
+      </div>
+
+      <div class="entries" id="entries"></div>
+
+      <div class="add" id="add" role="group" aria-label="Ajouter une note à cette page">
+        <span class="add-label">Ajouter</span>
+      </div>
+
+      <aside class="echo" id="echo" hidden aria-label="Ce jour-là"></aside>
+    </article>
+  </main>
+</div>
+
+<dialog class="settings" id="settings" aria-labelledby="setTitle">
+  <div class="set-head">
+    <h2 id="setTitle">Réglages</h2>
+    <button type="button" class="btn ghost" id="closeSettings">Fermer</button>
+  </div>
+
+  <section class="set-block">
+    <h3>Ambiance</h3>
+    <div class="themes" id="themes" role="radiogroup" aria-label="Ambiance du journal"></div>
+  </section>
+
+  <section class="set-block">
+    <h3>Synchronisation GitHub</h3>
+    <p class="help" id="ghHelp">Tes pages sont rangées dans un dépôt GitHub <strong>privé</strong> qui t'appartient, un fichier par jour. Tant que rien n'est connecté, elles restent sur cet appareil seulement.</p>
+    <div class="fields">
+      <label for="ghOwner">Ton nom d'utilisateur GitHub</label>
+      <input type="text" id="ghOwner" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <label for="ghRepo">Nom du dépôt privé</label>
+      <input type="text" id="ghRepo" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="journal-pages">
+      <label for="ghToken">Jeton d'accès</label>
+      <input type="password" id="ghToken" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+    </div>
+    <p class="help">Le jeton se crée sur <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com › Settings › Fine-grained tokens</a> : limite-le au dépôt privé du journal, avec le droit <em>Contents : Read and write</em>. Il est gardé sur cet appareil uniquement.</p>
+    <p class="set-msg" id="ghMsg" role="status"></p>
+    <div class="row">
+      <button type="button" class="btn primary" id="ghConnect">Connecter</button>
+      <button type="button" class="btn" id="ghSync" hidden>Synchroniser maintenant</button>
+      <button type="button" class="btn ghost" id="ghDisconnect" hidden>Déconnecter cet appareil</button>
+    </div>
+  </section>
+
+  <section class="set-block">
+    <h3>Mes pages</h3>
+    <p class="help">Récupère tout ce que tu as écrit, quand tu veux : un seul fichier à lire ou à retravailler, ou une sauvegarde complète à réimporter.</p>
+    <div class="row">
+      <button type="button" class="btn" id="exportMd">Tout exporter en un fichier texte</button>
+      <button type="button" class="btn" id="exportJson">Sauvegarde complète</button>
+      <button type="button" class="btn" id="importBtn">Importer une sauvegarde</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+    <p class="set-msg" id="dataMsg" role="status"></p>
+  </section>
+</dialog>
+</body>
+</html>

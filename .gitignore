@@ -1,0 +1,5 @@
+.claude/
+pages/
+*.json.bak
+memo-ries-*.json
+memo-ries-*.md
